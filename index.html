@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Тхэквондо ИТФ — Справочник и Таймер</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #111317);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #1c2026);
+      --text: var(--tg-theme-text-color, #ffffff);
+      --hint: var(--tg-theme-hint-color, #9aa0a6);
+      --primary: #2563eb;
+      --red: #dc2626;
+      --green: #16a34a;
+      --gold: #eab308;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 14px 14px 85px; }
+
+    .header {
+      background: linear-gradient(135deg, #1e3a8a, #dc2626);
+      border-radius: 16px; padding: 16px; margin-bottom: 14px; text-align: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .header h1 { font-size: 19px; font-weight: 800; letter-spacing: 0.5px; color: #fff; }
+    .header p { font-size: 13px; color: rgba(255,255,255,0.85); margin-top: 4px; }
+
+    .section { display: none; }
+    .section.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--secondary-bg); border-radius: 14px; padding: 14px; margin-bottom: 10px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .tul-title { font-size: 16px; font-weight: 700; }
+    .belt-badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 8px; }
+    .meta-row { display: flex; gap: 12px; font-size: 12px; color: var(--gold); margin-bottom: 6px; font-weight: 600; }
+    .card p { font-size: 13px; color: var(--hint); line-height: 1.45; }
+
+    .search-input {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);
+      background: var(--secondary-bg); color: var(--text); font-size: 14px; margin-bottom: 12px; outline: none;
+    }
+    .term-row { display: flex; justify-content: space-between; align-items: center; }
+    .kr-term { font-weight: 700; font-size: 15px; color: #60a5fa; }
+    .ru-term { font-size: 13px; color: var(--text); margin-top: 2px; }
+    .cat-tag { font-size: 11px; color: var(--hint); background: rgba(255,255,255,0.06); padding: 3px 8px; border-radius: 6px; }
+
+    /* Таймер */
+    .timer-box { background: var(--secondary-bg); border-radius: 18px; padding: 20px; text-align: center; }
+    .status-pill {
+      display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700;
+      text-transform: uppercase; margin-bottom: 10px; background: rgba(37, 99, 235, 0.2); color: #60a5fa;
+    }
+    .status-pill.fight { background: rgba(220, 38, 38, 0.25); color: #f87171; }
+    .status-pill.rest { background: rgba(22, 163, 74, 0.25); color: #4ade80; }
+    .time-display { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 6px 0; }
+    .round-info { font-size: 14px; color: var(--hint); margin-bottom: 18px; }
+
+    .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .preset-btn {
+      padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+      background: var(--bg); color: var(--text); font-size: 13px; cursor: pointer;
+    }
+    .preset-btn.selected { border-color: var(--primary); background: rgba(37, 99, 235, 0.15); font-weight: 600; }
+
+    .controls { display: flex; gap: 10px; }
+    .btn {
+      flex: 1; padding: 14px; border: none; border-radius: 12px; font-size: 15px; font-weight: 700;
+      cursor: pointer; color: #fff;
+    }
+    .btn-start { background: var(--green); }
+    .btn-pause { background: var(--gold); color: #000; }
+    .btn-reset { background: #374151; }
+
+    .nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--secondary-bg);
+      display: flex; border-top: 1px solid rgba(255,255,255,0.08); padding: 8px 0 12px;
+    }
+    .nav-item {
+      flex: 1; text-align: center; color: var(--hint); font-size: 12px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .nav-item.active { color: #60a5fa; font-weight: 600; }
+    .nav-icon { font-size: 20px; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>🥋 TAEKWON-DO ITF</h1>
+    <p id="greeting">Тхэквон, спортсмен!</p>
+  </div>
+
+  <!-- Вкладка 1: Тули -->
+  <div id="tuls" class="section active">
+    <div class="card">
+      <div class="card-top">
+        <span class="tul-title">1. Чон-Джи (Chon-Ji)</span>
+        <span class="belt-badge" style="background:#fff; color:#000;">9 гып (Белый с жёлт.)</span>
+      </div>
+      <div class="meta-row"><span>Движений: 19</span><span>Диаграмма: Крест (+)</span></div>
+      <p>Буквально означает «Небо и Земля». На Востоке это трактуется как сотворение мира или начало человеческой истории, поэтому это первый туль, изучаемый новичком.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-top">
+        <span class="tul-title">2. Дан-Гун (Dan-Gun)</span>
+        <span class="belt-badge" style="background:#facc15; color:#000;">8 гып (Жёлтый пояс)</span>
+      </div>
+      <div class="meta-row"><span>Движений: 21</span><span>Диаграмма: Буква I</span></div>
+      <p>Назван в честь святого Дан-Гуна, легендарного основателя Кореи в 2333 году до нашей эры.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-top">
+        <span class="tul-title">3. До-Сан (Do-San)</span>
+        <span class="belt-badge" style="background:#4ade80; color:#000;">7 гып (Жёлтый с зел.)</span>
+      </div>
+      <div class="meta-row"><span>Движений: 24</span><span>Диаграмма: Молния</span></div>
+      <p>Псевдоним патриота Ан Чан Хо (1876–1938), посвятившего всю свою жизнь образованию Кореи и движению за её независимость.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-top">
+        <span class="tul-title">4. Вон-Хё (Won-Hyo)</span>
+        <span class="belt-badge" style="background:#16a34a; color:#fff;">6 гып (Зелёный пояс)</span>
+      </div>
+      <div class="meta-row"><span>Движений: 28</span><span>Диаграмма: Буква I</span></div>
+      <p>Назван в честь знаменитого монаха Вон-Хё, который привнёс буддизм в династию Силла в 686 году н. э.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-top">
+        <span class="tul-title">5. Юль-Гок (Yul-Gok)</span>
+        <span class="belt-badge" style="background:#3b82f6; color:#fff;">5 гып (Зелёный с синим)</span>
+      </div>
+      <div class="meta-row"><span>Движений: 38</span><span>Диаграмма: Иероглиф ±</span></div>
+      <p>Псевдоним великого философа и учёного И И (1536–1584), прозванного «Конфуцием Кореи». 38 движений обозначают место его рождения на 38-й параллели.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-top">
+        <span class="tul-title">6. Джун-Гун (Joong-Gun)</span>
+        <span class="belt-badge" style="background:#1d4ed8; color:#fff;">4 гып (Синий пояс)</span>
+      </div>
+      <div class="meta-row"><span>Движений: 32</span><span>Диаграмма: Буква I</span></div>
+      <p>Назван в честь патриота Ан Джун Гына. 32 движения символизируют возраст, в котором он был казнён в тюрьме Люйшунь в 1910 году.</p>
+    </div>
+  </div>
+
+  <!-- Вкладка 2: Словарь -->
+  <div id="dict" class="section">
+    <input type="text" class="search-input" id="searchInput" placeholder="🔍 Поиск термина (например: чаги, соги)..." onkeyup="filterTerms()" />
+    <div id="termsList"></div>
+  </div>
+
+  <!-- Вкладка 3: Таймер -->
+  <div id="timer" class="section">
+    <div class="timer-box">
+      <div class="status-pill" id="timerStatus">Готов к бою</div>
+      <div class="time-display" id="timeDisplay">02:00</div>
+      <div class="round-info" id="roundInfo">Раунд 1 из 2 • Отдых 01:00</div>
+
+      <div class="presets">
+        <button class="preset-btn selected" onclick="setPreset(120, 60, 2, this)">Спарринг 2×2 мин</button>
+        <button class="preset-btn" onclick="setPreset(90, 45, 2, this)">Юниоры 2×1.5 мин</button>
+        <button class="preset-btn" onclick="setPreset(60, 30, 3, this)">Работа на лапах 3×1</button>
+        <button class="preset-btn" onclick="setPreset(30, 15, 5, this)">ОФП Табата 5×30с</button>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-start" id="startBtn" onclick="toggleTimer()">Старт</button>
+        <button class="btn btn-reset" onclick="resetTimer()">Сброс</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Нижнее меню -->
+  <div class="nav">
+    <div class="nav-item active" onclick="switchTab('tuls', this)">
+      <span class="nav-icon">📜</span>
+      <span>Тули</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('dict', this)">
+      <span class="nav-icon">📖</span>
+      <span>Словарь</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('timer', this)">
+      <span class="nav-icon">⏱️</span>
+      <span>Таймер</span>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      document.getElementById('greeting').innerText = `Тхэквон, ${tg.initDataUnsafe.user.first_name}!`;
+    }
+
+    function switchTab(tabId, el) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      el.classList.add('active');
+    }
+
+    // Словарь терминов ИТФ
+    const terms = [{ kr: "Чарёт (Charyot)", ru: "Смирно", cat: "Команды" },
+{ kr: "Кённэ (Kyong Ye)", ru: "Поклон", cat: "Команды" },
+{ kr: "Чунби (Junbi)", ru: "Приготовиться", cat: "Команды" },
+{ kr: "Сиджак (Sijak)", ru: "Начать", cat: "Команды" },
+{ kr: "Кыман (Goman)", ru: "Закончить", cat: "Команды" },
+{ kr: "Аннун соги (Annun sogi)", ru: "Стойка всадника", cat: "Стойки" },
+{ kr: "Коннун соги (Gunnun sogi)", ru: "Стойка ходьбы (длинная)", cat: "Стойки" },
+{ kr: "Ниунджа соги (Niunja sogi)", ru: "L-образная стойка", cat: "Стойки" },
+{ kr: "Ап чаги (Ap chagi)", ru: "Прямой удар ногой вперёд", cat: "Удары ногами" },
+{ kr: "Доллио чаги (Dollyo chagi)", ru: "Круговой удар ногой", cat: "Удары ногами" },
+{ kr: "Йоп чаги (Yop chagi)", ru: "Боковой удар ногой (ребром стопы)", cat: "Удары ногами" },
+{ kr: "Твит чаги (Twit chagi)", ru: "Удар ногой назад с разворота", cat: "Удары ногами" },
+{ kr: "Ап чируги (Ap jirugi)", ru: "Прямой удар кулаком", cat: "Удары руками" },
+{ kr: "Наджунде макги (Najunde makgi)", ru: "Нижний блок предплечьем", cat: "Блоки" },
+{ kr: "Каунде макги (Kaunde makgi)", ru: "Средний блок", cat: "Блоки" },
+{ kr: "Чукё макги (Chookyo makgi)", ru: "Верхний блок", cat: "Блоки" }
+];
+function renderTerms(list) {
+const container = document.getElementById('termsList');
+container.innerHTML = list.map(t => <div class="card"> <div class="term-row"> <div> <div class="kr-term">${t.kr}</div> <div class="ru-term">${t.ru}</div> </div> <span class="cat-tag">${t.cat}</span> </div> </div>).join('');
+}
+function filterTerms() {
+const q = document.getElementById('searchInput').value.toLowerCase();
+const filtered = terms.filter(t => t.kr.toLowerCase().includes(q) || t.ru.toLowerCase().includes(q) || t.cat.toLowerCase().includes(q));
+renderTerms(filtered);
+}
+renderTerms(terms);
+// Таймер спарринга со звуком
+let fightSec = 120, restSec = 60, totalRounds = 2;
+let currentRound = 1, timeLeft = fightSec, isRest = false, timerId = null;
+function beep(freq = 800, duration = 0.3) {
+try {
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const osc = ctx.createOscillator();
+const gain = ctx.createGain();
+osc.frequency.value = freq;
+osc.connect(gain);
+gain.connect(ctx.destination);
+osc.start();
+setTimeout(() => { osc.stop(); ctx.close(); }, duration * 1000);
+} catch (e) {}
+}
+function updateDisplay() {
+const m = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+const s = String(timeLeft % 60).padStart(2, '0');
+document.getElementById('timeDisplay').innerText = ${m}:${s};
+const rM = String(Math.floor(restSec / 60)).padStart(2, '0');
+const rS = String(restSec % 60).padStart(2, '0');
+document.getElementById('roundInfo').innerText = Раунд ${currentRound} из ${totalRounds} • Отдых ${rM}:${rS};
+}
+function setPreset(f, r, rounds, btn) {
+clearInterval(timerId); timerId = null;
+fightSec = f; restSec = r; totalRounds = rounds;
+currentRound = 1; timeLeft = fightSec; isRest = false;
+document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('selected'));
+btn.classList.add('selected');
+const status = document.getElementById('timerStatus');
+status.className = 'status-pill';
+status.innerText = 'Готов к бою';
+const startBtn = document.getElementById('startBtn');
+startBtn.className = 'btn btn-start';
+startBtn.innerText = 'Старт';
+updateDisplay();
+}
+function toggleTimer() {
+const btn = document.getElementById('startBtn');
+const status = document.getElementById('timerStatus');
+if (timerId) {
+clearInterval(timerId);
+timerId = null;
+btn.className = 'btn btn-start';
+btn.innerText = 'Продолжить';
+status.innerText = 'Пауза';
+} else {
+beep(900, 0.25);
+btn.className = 'btn btn-pause';
+btn.innerText = 'Пауза';
+status.className = isRest ? 'status-pill rest' : 'status-pill fight';
+status.innerText = isRest ? 'Отдых' : Раунд ${currentRound} — Бой!;
+timerId = setInterval(() => {
+timeLeft--;
+if (timeLeft === 10 && !isRest) beep(600, 0.15); // предупреждение за 10 сек
+if (timeLeft <= 0) {
+beep(1000, 0.5);
+if (!isRest) {
+if (currentRound < totalRounds) {
+isRest = true;
+timeLeft = restSec;
+status.className = 'status-pill rest';
+status.innerText = 'Отдых';
+} else {
+clearInterval(timerId); timerId = null;
+status.className = 'status-pill';
+status.innerText = 'Тренировка завершена!';
+btn.className = 'btn btn-start';
+btn.innerText = 'Старт';
+timeLeft = 0;
+}
+} else {
+isRest = false;
+currentRound++;
+timeLeft = fightSec;
+status.className = 'status-pill fight';
+status.innerText = Раунд ${currentRound} — Бой!;
+}
+}
+updateDisplay();
+}, 1000);
+}
+}
+function resetTimer() {
+clearInterval(timerId); timerId = null;
+currentRound = 1; timeLeft = fightSec; isRest = false;
+const status = document.getElementById('timerStatus');
+status.className = 'status-pill';
+status.innerText = 'Готов к бою';
+const btn = document.getElementById('startBtn');
+btn.className = 'btn btn-start';
+btn.innerText = 'Старт';
+updateDisplay();
+}
+updateDisplay();
